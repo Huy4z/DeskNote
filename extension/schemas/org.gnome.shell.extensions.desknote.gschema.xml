@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.desknote" path="/org/gnome/shell/extensions/desknote/">
+    <key name="pos-x" type="i">
+      <default>80</default>
+      <summary>Horizontal position</summary>
+      <description>X coordinate of the desktop note box in screen pixels.</description>
+    </key>
+    <key name="pos-y" type="i">
+      <default>80</default>
+      <summary>Vertical position</summary>
+      <description>Y coordinate of the desktop note box in screen pixels.</description>
+    </key>
+    <key name="width" type="i">
+      <default>340</default>
+      <range min="240" max="1600"/>
+      <summary>Note box width</summary>
+      <description>Width of the desktop note box in pixels.</description>
+    </key>
+    <key name="height" type="i">
+      <default>420</default>
+      <range min="180" max="1400"/>
+      <summary>Note box height</summary>
+      <description>Height of the desktop note box in pixels.</description>
+    </key>
+
+    <key name="file-path" type="s">
+      <default>''</default>
+      <summary>Note file path</summary>
+      <description>Local path to the plain text / Markdown note file. Empty uses ~/.local/share/desknote/note.md.</description>
+    </key>
+    <key name="max-chars" type="i">
+      <default>5000</default>
+      <range min="500" max="20000"/>
+      <summary>Maximum character count</summary>
+      <description>Maximum number of Unicode characters allowed in the desktop note.</description>
+    </key>
+    <key name="toggle-edit-shortcut" type="as">
+      <default>['&lt;Super&gt;&lt;Alt&gt;n']</default>
+      <summary>Toggle edit mode shortcut</summary>
+      <description>Global keybinding to toggle between read-only and edit mode.</description>
+    </key>
+
+    <key name="theme-mode" type="s">
+      <default>'dark'</default>
+      <choices>
+        <choice value="dark"/>
+        <choice value="light"/>
+        <choice value="custom"/>
+      </choices>
+      <summary>Color theme mode</summary>
+      <description>Appearance color preset: dark, light, or custom.</description>
+    </key>
+    <key name="background-opacity" type="d">
+      <default>0.72</default>
+      <range min="0.0" max="1.0"/>
+      <summary>Background opacity</summary>
+      <description>Opacity of the semi-transparent note background from 0.0 to 1.0.</description>
+    </key>
+    <key name="font-size" type="i">
+      <default>14</default>
+      <range min="10" max="28"/>
+      <summary>Base font size</summary>
+      <description>Base font size in pixels for note content.</description>
+    </key>
+    <key name="border-radius" type="i">
+      <default>12</default>
+      <range min="0" max="24"/>
+      <summary>Corner border radius</summary>
+      <description>Border radius in pixels for the note container.</description>
+    </key>
+    <key name="custom-bg-color" type="s">
+      <default>'#18181c'</default>
+      <summary>Custom background color</summary>
+      <description>Hex color used as background base when theme-mode is custom.</description>
+    </key>
+    <key name="custom-text-color" type="s">
+      <default>'#f0f0f5'</default>
+      <summary>Custom text color</summary>
+      <description>Hex color used for text when theme-mode is custom.</description>
+    </key>
+    <key name="background-style" type="s">
+      <default>'solid'</default>
+      <choices>
+        <choice value="solid"/>
+      </choices>
+      <summary>Background style</summary>
+      <description>Background rendering style strategy (v1 supports solid translucent; reserved for future styles).</description>
+    </key>
+  </schema>
+</schemalist>

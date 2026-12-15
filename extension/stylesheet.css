@@ -1,0 +1,133 @@
+/* DeskNote GNOME Shell 50 stylesheet */
+
+.desknote-container {
+    padding: 0;
+}
+
+.desknote-toolbar {
+    height: 30px;
+    padding: 0 8px 0 10px;
+    spacing: 6px;
+}
+
+.desknote-drag-area {
+    spacing: 6px;
+}
+
+.desknote-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 99px;
+}
+
+.desknote-toolbar-title {
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.desknote-char-counter {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    padding: 0 4px;
+}
+
+.desknote-icon-btn {
+    border-radius: 6px;
+    padding: 3px 6px;
+    border: none;
+    background-color: transparent;
+}
+
+.desknote-icon-btn:hover {
+    background-color: rgba(128, 128, 140, 0.24);
+}
+
+.desknote-icon-btn:active {
+    background-color: rgba(128, 128, 140, 0.36);
+}
+
+.desknote-mode-btn {
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    border: none;
+}
+
+.desknote-banner {
+    padding: 5px 10px;
+    spacing: 8px;
+    font-size: 11px;
+}
+
+.desknote-banner-btn {
+    border-radius: 5px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.desknote-body-stack {
+    padding: 0;
+}
+
+.desknote-scrollview {
+    padding: 8px 12px 14px 12px;
+    margin-right: 4px;
+    margin-bottom: 4px;
+}
+
+.desknote-scrollview StScrollBar {
+    min-width: 6px;
+    padding: 2px;
+}
+
+.desknote-scrollview StScrollBar StBin#trough {
+    background-color: transparent;
+}
+
+.desknote-scrollview StScrollBar StButton#vhandle {
+    border-radius: 99px;
+    background-color: rgba(150, 150, 165, 0.35);
+    min-height: 28px;
+}
+
+.desknote-scrollview StScrollBar StButton#vhandle:hover {
+    background-color: rgba(150, 150, 165, 0.62);
+}
+
+.desknote-md-content {
+    spacing: 2px;
+}
+
+.desknote-empty-hint {
+    padding: 12px 4px;
+}
+
+.desknote-checkbox {
+    padding: 0;
+}
+
+.desknote-editor-wrapper {
+    padding: 0;
+    min-height: 100px;
+}
+
+/* Strip GNOME Shell default entry box chrome so editing stays frameless */
+.desknote-editor-entry,
+.desknote-editor-entry:focus,
+.desknote-editor-entry:hover {
+    background-color: transparent;
+    border: none;
+    border-width: 0;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+}
+
+.desknote-resize-handle {
+    width: 18px;
+    height: 18px;
+    padding: 0 4px 2px 0;
+    font-size: 12px;
+}

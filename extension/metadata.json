@@ -1,0 +1,10 @@
+{
+  "uuid": "desknote@local",
+  "name": "DeskNote",
+  "description": "半透明无边框桌面笔记组件：支持轻量 Markdown 渲染、可点击待办勾选与本地文件实时同步。",
+  "shell-version": [
+    "50"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.desknote",
+  "version": 1
+}
