@@ -30,11 +30,14 @@ function isDesktopBackgroundWindow(metaWindow) {
     if (!metaWindow)
         return true;
 
+    if (metaWindow.customJS_ding)
+        return true;
+
     if (metaWindow.get_window_type() === Meta.WindowType.DESKTOP)
         return true;
 
     const appId = metaWindow.get_gtk_application_id?.() ?? '';
-    if (appId === 'com.rastersoft.ding')
+    if (appId === 'com.rastersoft.ding' || appId === 'com.rastersoft.dingtest')
         return true;
 
     const wmClass = (metaWindow.get_wm_class?.() ?? '').toLowerCase();
@@ -43,6 +46,9 @@ function isDesktopBackgroundWindow(metaWindow) {
 
     const title = metaWindow.get_title?.() ?? '';
     if (title.startsWith('@!') && title.includes(';'))
+        return true;
+
+    if (title.startsWith('Desktop Icons'))
         return true;
 
     return false;
@@ -54,6 +60,7 @@ export default class DeskNoteExtension extends Extension {
         this._restacking = false;
         this._restackLaterId = 0;
         this._restackIdleId = 0;
+        this._delayedRestackId = 0;
         this._signalHandles = [];
 
         this._store = new FileStore({
@@ -66,6 +73,7 @@ export default class DeskNoteExtension extends Extension {
             settings: this._settings,
             store: this._store,
             onOpenPrefs: () => this.openPreferences(),
+            onBeforeEnterEdit: () => this._syncStacking(),
         });
 
         global.window_group.add_child(this._widget.actor);
@@ -93,11 +101,24 @@ export default class DeskNoteExtension extends Extension {
 
     _connectSignals() {
         this._connect(global.display, 'restacked', () => this._scheduleRestack());
-        this._connect(global.display, 'window-created', () => this._scheduleRestack());
+        this._connect(global.display, 'window-created', () => {
+            this._scheduleRestack();
+            this._scheduleDelayedRestack();
+        });
+        this._connect(Main.layoutManager, 'startup-complete', () => {
+            this._scheduleRestack();
+            this._scheduleDelayedRestack();
+        });
         this._connect(global.window_group, 'child-added', (_group, child) => {
             if (!this._restacking && child !== this._widget?.actor)
                 this._scheduleRestack();
         });
+        this._connect(global.window_manager, 'map', () => this._scheduleRestack());
+        this._connect(global.window_manager, 'minimize', () => this._scheduleRestack());
+        this._connect(global.window_manager, 'unminimize', () => this._scheduleRestack());
+        this._connect(global.window_manager, 'destroy', () => this._scheduleRestack());
+        this._connect(global.window_manager, 'switch-workspace', () => this._scheduleRestack());
+        this._connect(global.workspace_manager, 'active-workspace-changed', () => this._scheduleRestack());
 
         this._connect(Main.overview, 'showing', () => {
             if (!this._widget)
@@ -146,6 +167,20 @@ export default class DeskNoteExtension extends Extension {
         });
     }
 
+    _scheduleDelayedRestack() {
+        if (!this._widget)
+            return;
+        if (this._delayedRestackId) {
+            GLib.source_remove(this._delayedRestackId);
+            this._delayedRestackId = 0;
+        }
+        this._delayedRestackId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
+            this._delayedRestackId = 0;
+            this._syncStacking();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _scheduleRestack() {
         if (!this._widget || this._restackLaterId || this._restackIdleId)
             return;
@@ -167,8 +202,9 @@ export default class DeskNoteExtension extends Extension {
     }
 
     /**
-     * Keep DeskNote above wallpaper (_backgroundGroup) and any desktop-icon window
-     * (such as Ubuntu's DING), while strictly below the lowest normal app window.
+     * Keep DeskNote strictly above wallpaper (_backgroundGroup) and all
+     * desktop-icon windows (such as Ubuntu's DING on single or multiple
+     * monitors), while strictly below the lowest visible normal app window.
      */
     _syncStacking() {
         if (!this._widget || this._restacking)
@@ -179,34 +215,50 @@ export default class DeskNoteExtension extends Extension {
             return;
 
         const children = global.window_group.get_children();
-        let lastDesktopSibling = Main.layoutManager._backgroundGroup ?? null;
-        let firstNormalSibling = null;
 
-        for (const child of children) {
+        // Pass 1: find the highest background / desktop-icon child.
+        let lastDesktopIdx = -1;
+        for (let i = 0; i < children.length; i++) {
+            const child = children[i];
             if (child === actor)
                 continue;
 
             if (child === Main.layoutManager._backgroundGroup) {
-                lastDesktopSibling = child;
+                lastDesktopIdx = i;
                 continue;
             }
 
             if (child instanceof Meta.WindowActor) {
                 const win = child.meta_window ?? child.get_meta_window?.();
-                if (isDesktopBackgroundWindow(win)) {
-                    lastDesktopSibling = child;
-                } else if (!firstNormalSibling) {
-                    firstNormalSibling = child;
+                if (isDesktopBackgroundWindow(win))
+                    lastDesktopIdx = i;
+            }
+        }
+
+        // Pass 2: only look strictly ABOVE lastDesktopIdx for the lowest visible
+        // non-minimized normal app window, so hidden/minimized windows earlier in
+        // window_group can never push DeskNote underneath DING.
+        let firstVisibleNormalAboveDesktop = null;
+        for (let i = lastDesktopIdx + 1; i < children.length; i++) {
+            const child = children[i];
+            if (child === actor)
+                continue;
+
+            if (child instanceof Meta.WindowActor) {
+                const win = child.meta_window ?? child.get_meta_window?.();
+                if (win && !isDesktopBackgroundWindow(win) && child.visible && !win.minimized) {
+                    firstVisibleNormalAboveDesktop = child;
+                    break;
                 }
             }
         }
 
         this._restacking = true;
         try {
-            if (firstNormalSibling) {
-                global.window_group.set_child_below_sibling(actor, firstNormalSibling);
-            } else if (lastDesktopSibling && lastDesktopSibling.get_parent() === global.window_group) {
-                global.window_group.set_child_above_sibling(actor, lastDesktopSibling);
+            if (firstVisibleNormalAboveDesktop) {
+                global.window_group.set_child_below_sibling(actor, firstVisibleNormalAboveDesktop);
+            } else if (lastDesktopIdx >= 0) {
+                global.window_group.set_child_above_sibling(actor, children[lastDesktopIdx]);
             } else {
                 global.window_group.set_child_above_sibling(actor, null);
             }
@@ -307,6 +359,11 @@ export default class DeskNoteExtension extends Extension {
         if (this._restackIdleId) {
             GLib.source_remove(this._restackIdleId);
             this._restackIdleId = 0;
+        }
+
+        if (this._delayedRestackId) {
+            GLib.source_remove(this._delayedRestackId);
+            this._delayedRestackId = 0;
         }
 
         for (const {obj, id} of this._signalHandles) {

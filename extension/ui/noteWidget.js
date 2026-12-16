@@ -73,6 +73,14 @@ export function clampGeometry(x, y, width, height) {
     return {x: clampedX, y: clampedY, width: w, height: h};
 }
 
+function isPointInActor(actor, px, py) {
+    if (!actor || !actor.visible)
+        return false;
+    const [ax, ay] = actor.get_transformed_position();
+    const [aw, ah] = actor.get_transformed_size();
+    return px >= ax && px <= ax + aw && py >= ay && py <= ay + ah;
+}
+
 /**
  * Check whether an actor belongs to GNOME Shell's IBus candidate popup so
  * mouse-clicking an IME candidate word never dismisses Edit Mode.
@@ -98,12 +106,14 @@ export class NoteWidget {
      *   settings: import('gi://Gio').default.Settings,
      *   store: import('../core/fileStore.js').FileStore,
      *   onOpenPrefs: () => void,
+     *   onBeforeEnterEdit?: () => void,
      * }} options
      */
-    constructor({settings, store, onOpenPrefs}) {
+    constructor({settings, store, onOpenPrefs, onBeforeEnterEdit}) {
         this._settings = settings;
         this._store = store;
         this._onOpenPrefs = onOpenPrefs;
+        this._onBeforeEnterEdit = onBeforeEnterEdit ?? null;
 
         this._isEditing = false;
         this._editedSinceEnter = false;
@@ -119,10 +129,11 @@ export class NoteWidget {
 
         // Modal & drag/resize state
         this._modalGrab = null;
-        this._modalStageEventId = 0;
+        this._modalEventId = 0;
         this._dragMode = null; // 'move' | 'e' | 's' | 'se'
         this._dragGrab = null;
-        this._dragStageEventId = 0;
+        this._dragGrabActor = null;
+        this._dragEventId = 0;
         this._dragOrigin = null;
 
         this._buildUi();
@@ -156,8 +167,9 @@ export class NoteWidget {
         this._toolbar = new St.BoxLayout({
             style_class: 'desknote-toolbar',
             orientation: Clutter.Orientation.HORIZONTAL,
+            reactive: true,
             x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.FILL,
             opacity: 0,
         });
 
@@ -166,7 +178,8 @@ export class NoteWidget {
             orientation: Clutter.Orientation.HORIZONTAL,
             reactive: true,
             x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
+            y_expand: true,
+            y_align: Clutter.ActorAlign.FILL,
             cursor_type: Clutter.CursorType.GRAB,
         });
 
@@ -268,21 +281,21 @@ export class NoteWidget {
         // Subtle invisible right/bottom resize strips + hover-visible SE corner handle
         this._rightEdgeHandle = new St.Widget({
             reactive: true,
-            width: 4,
+            width: 6,
             x_align: Clutter.ActorAlign.END,
             x_expand: true,
             y_expand: true,
-            style: 'margin-bottom: 18px;',
+            style: 'margin-bottom: 22px;',
             cursor_type: Clutter.CursorType.E_RESIZE,
         });
 
         this._bottomEdgeHandle = new St.Widget({
             reactive: true,
-            height: 4,
+            height: 6,
             y_align: Clutter.ActorAlign.END,
             x_expand: true,
             y_expand: true,
-            style: 'margin-right: 18px;',
+            style: 'margin-right: 22px;',
             cursor_type: Clutter.CursorType.S_RESIZE,
         });
 
@@ -333,6 +346,17 @@ export class NoteWidget {
 
         this._dragPressId = this._dragArea.connect('button-press-event', (_actor, event) => {
             if (event.get_button() !== 1)
+                return Clutter.EVENT_PROPAGATE;
+            this._beginDrag('move', event);
+            return Clutter.EVENT_STOP;
+        });
+
+        // Allow dragging from non-button gaps on the toolbar (e.g. char counter)
+        this._toolbarPressId = this._toolbar.connect('button-press-event', (_actor, event) => {
+            if (event.get_button() !== 1)
+                return Clutter.EVENT_PROPAGATE;
+            const [ex, ey] = event.get_coords();
+            if (isPointInActor(this._modeBtn, ex, ey) || isPointInActor(this._prefsBtn, ex, ey))
                 return Clutter.EVENT_PROPAGATE;
             this._beginDrag('move', event);
             return Clutter.EVENT_STOP;
@@ -557,6 +581,7 @@ export class NoteWidget {
             return;
 
         this._endDrag(false);
+        this._onBeforeEnterEdit?.();
 
         const grab = Main.pushModal(this._container, {
             actionMode: Shell.ActionMode.POPUP,
@@ -577,9 +602,12 @@ export class NoteWidget {
         this._updateStatusIndicator();
         this._updateChromeVisibility();
 
-        // Dismiss edit mode if user clicks genuinely outside the note box
-        // (while allowing clicks inside GNOME Shell's IBus candidate popup).
-        this._modalStageEventId = global.stage.connect('captured-event', (_stage, event) => {
+        // In Clutter 18 (GNOME Shell 50), grabbed pointer events do not pass
+        // through global.stage's captured-event phase; they are delivered to
+        // the grabbed actor's 'event' signal instead (cf. shell ui/dnd.js).
+        this._modalEventId = this._container.connect('event', (_actor, event) => {
+            if (this._dragMode)
+                return Clutter.EVENT_PROPAGATE;
             if (event.type() !== Clutter.EventType.BUTTON_PRESS)
                 return Clutter.EVENT_PROPAGATE;
 
@@ -590,7 +618,8 @@ export class NoteWidget {
             if (ex >= wx && ex <= wx + ww && ey >= wy && ey <= wy + wh)
                 return Clutter.EVENT_PROPAGATE;
 
-            const src = event.get_source?.();
+            const src = event.get_source?.()
+                ?? global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, ex, ey);
             if (isInsideCandidatePopup(src))
                 return Clutter.EVENT_PROPAGATE;
 
@@ -607,9 +636,9 @@ export class NoteWidget {
 
         this._endDrag(false);
 
-        if (this._modalStageEventId) {
-            global.stage.disconnect(this._modalStageEventId);
-            this._modalStageEventId = 0;
+        if (this._modalEventId) {
+            this._container.disconnect(this._modalEventId);
+            this._modalEventId = 0;
         }
 
         if (this._modalGrab) {
@@ -707,19 +736,28 @@ export class NoteWidget {
             height: this._container.height,
         };
 
+        const cursorMap = {
+            move: Clutter.CursorType.GRABBING,
+            e: Clutter.CursorType.E_RESIZE,
+            s: Clutter.CursorType.S_RESIZE,
+            se: Clutter.CursorType.SE_RESIZE,
+        };
+
         if (mode === 'move')
             this._dragArea.cursor_type = Clutter.CursorType.GRABBING;
 
-        // Avoid stacking a duplicate stage grab while Edit Mode already holds pushModal
-        if (!this._isEditing) {
-            try {
-                this._dragGrab = global.stage.grab(this._container);
-            } catch (_err) {
-                this._dragGrab = null;
-            }
-        }
+        // Follow GNOME Shell 50's ui/dnd.js pattern: grab onto a dedicated
+        // event-handler actor in Main.uiGroup and connect to its 'event'
+        // signal (stage 'captured-event' does not run during an active grab).
+        this._dragGrabActor = new Clutter.Actor({
+            width: 0,
+            height: 0,
+            reactive: true,
+            cursor_type: cursorMap[mode] ?? Clutter.CursorType.DEFAULT,
+        });
+        Main.uiGroup.add_child(this._dragGrabActor);
 
-        this._dragStageEventId = global.stage.connect('captured-event', (_stage, ev) => {
+        this._dragEventId = this._dragGrabActor.connect('event', (_actor, ev) => {
             const type = ev.type();
 
             if (type === Clutter.EventType.MOTION) {
@@ -738,8 +776,15 @@ export class NoteWidget {
                 return Clutter.EVENT_STOP;
             }
 
-            return Clutter.EVENT_PROPAGATE;
+            return Clutter.EVENT_STOP;
         });
+
+        try {
+            this._dragGrab = global.stage.grab(this._dragGrabActor);
+        } catch (_err) {
+            this._endDrag(false);
+            return;
+        }
 
         this._updateChromeVisibility();
     }
@@ -780,14 +825,18 @@ export class NoteWidget {
         this._dragOrigin = null;
         this._dragArea.cursor_type = Clutter.CursorType.GRAB;
 
-        if (this._dragStageEventId) {
-            global.stage.disconnect(this._dragStageEventId);
-            this._dragStageEventId = 0;
-        }
-
         if (this._dragGrab) {
             this._dragGrab.dismiss();
             this._dragGrab = null;
+        }
+
+        if (this._dragGrabActor) {
+            if (this._dragEventId) {
+                this._dragGrabActor.disconnect(this._dragEventId);
+                this._dragEventId = 0;
+            }
+            this._dragGrabActor.destroy();
+            this._dragGrabActor = null;
         }
 
         if (!commit && origin) {
@@ -826,6 +875,8 @@ export class NoteWidget {
             this._bannerActionBtn.disconnect(this._bannerActionSignalId);
         if (this._dragPressId)
             this._dragArea.disconnect(this._dragPressId);
+        if (this._toolbarPressId)
+            this._toolbar.disconnect(this._toolbarPressId);
         if (this._rightResizeId)
             this._rightEdgeHandle.disconnect(this._rightResizeId);
         if (this._bottomResizeId)

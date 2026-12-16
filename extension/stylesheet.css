@@ -73,8 +73,8 @@
 
 .desknote-scrollview {
     padding: 8px 12px 14px 12px;
-    margin-right: 4px;
-    margin-bottom: 4px;
+    margin-right: 6px;
+    margin-bottom: 6px;
 }
 
 .desknote-scrollview StScrollBar {
@@ -126,8 +126,8 @@
 }
 
 .desknote-resize-handle {
-    width: 18px;
-    height: 18px;
-    padding: 0 4px 2px 0;
-    font-size: 12px;
+    width: 22px;
+    height: 22px;
+    padding: 2px 4px 2px 4px;
+    font-size: 13px;
 }
