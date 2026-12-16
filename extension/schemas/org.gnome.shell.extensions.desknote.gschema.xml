@@ -69,6 +69,12 @@
       <summary>Corner border radius</summary>
       <description>Border radius in pixels for the note container.</description>
     </key>
+    <key name="toolbar-width" type="i">
+      <default>300</default>
+      <range min="220" max="800"/>
+      <summary>Toolbar width</summary>
+      <description>Fixed width of the hover toolbar in pixels (clamped automatically if the note box is narrower).</description>
+    </key>
     <key name="custom-bg-color" type="s">
       <default>'#18181c'</default>
       <summary>Custom background color</summary>

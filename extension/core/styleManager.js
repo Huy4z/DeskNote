@@ -73,6 +73,7 @@ export function resolveTheme(settings) {
     const opacity = Math.max(0, Math.min(1, settings.get_double('background-opacity')));
     const fontSize = Math.max(10, Math.min(28, settings.get_int('font-size')));
     const borderRadius = Math.max(0, Math.min(24, settings.get_int('border-radius')));
+    const toolbarWidth = Math.max(220, Math.min(800, settings.get_int('toolbar-width')));
     const backgroundStyle = settings.get_string('background-style') || 'solid';
 
     let bgHex;
@@ -102,6 +103,7 @@ export function resolveTheme(settings) {
         opacity,
         fontSize,
         borderRadius,
+        toolbarWidth,
         backgroundStyle,
         bgRgb,
         textRgb,
@@ -158,11 +160,11 @@ export function buildContainerStyle(theme, isEditing = false) {
 }
 
 export function buildToolbarStyle(theme) {
-    const r = Math.max(0, theme.borderRadius - 1);
+    const r = Math.min(10, Math.max(4, theme.borderRadius - 2));
     return [
         `background-color: ${theme.toolbarBgRgba};`,
-        `border-bottom: 1px solid ${theme.borderRgba};`,
-        `border-radius: ${r}px ${r}px 0 0;`,
+        `border: 1px solid ${theme.borderRgba};`,
+        `border-radius: ${r}px;`,
         `color: ${theme.mutedTextColor};`,
     ].join(' ');
 }

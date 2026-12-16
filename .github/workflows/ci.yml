@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    name: Validate & Core Tests (GJS)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install GJS, GLib schema compiler, and Pango GI typelibs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gjs \
+            libglib2.0-bin \
+            gir1.2-glib-2.0 \
+            gir1.2-pango-1.0
+
+      - name: Validate shell scripts and metadata.json
+        run: |
+          bash -n scripts/install.sh
+          python3 -c "
+          import json
+          with open('extension/metadata.json', encoding='utf-8') as f:
+              data = json.load(f)
+          for key in ('uuid', 'name', 'description', 'shell-version', 'settings-schema'):
+              assert key in data and data[key], f'Missing required metadata field: {key}'
+          assert '50' in data['shell-version'], 'Expected GNOME Shell 50 support'
+          print('metadata.json OK:', data['uuid'], data['shell-version'])
+          "
+
+      - name: Strict-compile GSettings schema
+        run: glib-compile-schemas --strict extension/schemas
+
+      - name: Check JS ESM syntax across all source files
+        run: |
+          for f in extension/extension.js extension/prefs.js extension/core/*.js extension/ui/*.js scripts/test-core.js; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: Run GJS core unit & FileMonitor integration tests
+        run: gjs -m scripts/test-core.js
+
+      - name: Verify install.sh copy packaging into isolated HOME
+        run: |
+          TMP_HOME="$(mktemp -d)"
+          trap 'rm -rf "$TMP_HOME"' EXIT
+          HOME="$TMP_HOME" bash scripts/install.sh
+          test -f "$TMP_HOME/.local/share/gnome-shell/extensions/desknote@local/metadata.json"
+          test -f "$TMP_HOME/.local/share/gnome-shell/extensions/desknote@local/schemas/gschemas.compiled"
+          echo "Packaging check OK"
