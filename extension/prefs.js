@@ -138,19 +138,19 @@ export default class DeskNotePreferences extends ExtensionPreferences {
         settings.bind('border-radius', radiusRow, 'value', Gio.SettingsBindFlags.DEFAULT);
         group.add(radiusRow);
 
-        // Fixed / custom toolbar width
-        const toolbarWidthRow = new Adw.SpinRow({
-            title: '工具栏宽度（px）',
-            subtitle: '固定顶部悬停工具栏的宽度，不随笔记框拉伸变形（更窄时自动适配）',
+        // Fixed / custom toolbar height
+        const toolbarHeightRow = new Adw.SpinRow({
+            title: '工具栏高度（px）',
+            subtitle: '固定顶部工具栏的高度，像普通窗口标题栏一样不随笔记框缩放变化',
             adjustment: new Gtk.Adjustment({
-                lower: 220,
-                upper: 800,
-                step_increment: 10,
-                value: settings.get_int('toolbar-width'),
+                lower: 24,
+                upper: 64,
+                step_increment: 2,
+                value: settings.get_int('toolbar-height'),
             }),
         });
-        settings.bind('toolbar-width', toolbarWidthRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        group.add(toolbarWidthRow);
+        settings.bind('toolbar-height', toolbarHeightRow, 'value', Gio.SettingsBindFlags.DEFAULT);
+        group.add(toolbarHeightRow);
 
         // Custom background color
         const bgColorRow = new Adw.ActionRow({
@@ -222,7 +222,7 @@ export default class DeskNotePreferences extends ExtensionPreferences {
                 'background-opacity',
                 'font-size',
                 'border-radius',
-                'toolbar-width',
+                'toolbar-height',
                 'custom-bg-color',
                 'custom-text-color',
                 'background-style',

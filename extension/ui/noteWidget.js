@@ -163,24 +163,17 @@ export class NoteWidget {
             clip_to_allocation: true,
         });
 
-        // 1. Minimalist hover toolbar with fixed/custom width centered in a full-width top drag strip
+        // 1. Flush full-width window-style hover toolbar with strictly fixed height
+        //    (y_expand MUST stay false on both toolbar and its children so Clutter
+        //     never distributes vertical resize space into the header bar.)
         this._toolbar = new St.BoxLayout({
             style_class: 'desknote-toolbar',
             orientation: Clutter.Orientation.HORIZONTAL,
             reactive: true,
-            x_expand: false,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.FILL,
-            opacity: 0,
-        });
-
-        this._toolbarRow = new St.Bin({
-            style_class: 'desknote-toolbar-row',
-            reactive: true,
             x_expand: true,
-            x_align: Clutter.ActorAlign.FILL,
-            cursor_type: Clutter.CursorType.GRAB,
-            child: this._toolbar,
+            y_expand: false,
+            y_align: Clutter.ActorAlign.START,
+            opacity: 0,
         });
 
         this._dragArea = new St.BoxLayout({
@@ -188,7 +181,7 @@ export class NoteWidget {
             orientation: Clutter.Orientation.HORIZONTAL,
             reactive: true,
             x_expand: true,
-            y_expand: true,
+            y_expand: false,
             y_align: Clutter.ActorAlign.FILL,
             cursor_type: Clutter.CursorType.GRAB,
         });
@@ -327,7 +320,7 @@ export class NoteWidget {
         this._bodyStack.add_child(this._bottomEdgeHandle);
         this._bodyStack.add_child(this._cornerResizeHandle);
 
-        this._container.add_child(this._toolbarRow);
+        this._container.add_child(this._toolbar);
         this._container.add_child(this._banner);
         this._container.add_child(this._bodyStack);
 
@@ -361,8 +354,8 @@ export class NoteWidget {
             return Clutter.EVENT_STOP;
         });
 
-        // Allow dragging from the entire top strip (both centered toolbar gaps and side margins)
-        this._toolbarRowPressId = this._toolbarRow.connect('button-press-event', (_actor, event) => {
+        // Allow dragging from non-button gaps on the toolbar (e.g. char counter)
+        this._toolbarPressId = this._toolbar.connect('button-press-event', (_actor, event) => {
             if (event.get_button() !== 1)
                 return Clutter.EVENT_PROPAGATE;
             const [ex, ey] = event.get_coords();
@@ -416,14 +409,6 @@ export class NoteWidget {
         });
     }
 
-    _syncToolbarWidth(containerWidth = this._container.width) {
-        if (!this._toolbar)
-            return;
-        const target = this._theme?.toolbarWidth ?? 300;
-        const avail = containerWidth > 0 ? Math.max(200, Math.round(containerWidth) - 12) : target;
-        this._toolbar.set_width(Math.min(target, avail));
-    }
-
     applyGeometryFromSettings() {
         const rawX = this._settings.get_int('pos-x');
         const rawY = this._settings.get_int('pos-y');
@@ -433,7 +418,6 @@ export class NoteWidget {
         const clamped = clampGeometry(rawX, rawY, rawW, rawH);
         this._container.set_position(clamped.x, clamped.y);
         this._container.set_size(clamped.width, clamped.height);
-        this._syncToolbarWidth(clamped.width);
     }
 
     clampToMonitors() {
@@ -445,7 +429,6 @@ export class NoteWidget {
         );
         this._container.set_position(clamped.x, clamped.y);
         this._container.set_size(clamped.width, clamped.height);
-        this._syncToolbarWidth(clamped.width);
         this._persistGeometry(clamped);
     }
 
@@ -470,8 +453,8 @@ export class NoteWidget {
         const theme = this._theme;
 
         this._container.set_style(buildContainerStyle(theme, this._isEditing));
+        this._toolbar.set_height(theme.toolbarHeight);
         this._toolbar.set_style(buildToolbarStyle(theme));
-        this._syncToolbarWidth();
         this._prefsBtn.set_style(`color: ${theme.mutedTextColor};`);
         this._cornerResizeHandle.set_style(`color: ${theme.mutedTextColor};`);
         this._banner.set_style(`background-color: ${theme.warnBg}; color: ${theme.warnFg};`);
@@ -835,7 +818,6 @@ export class NoteWidget {
         const clampedW = Math.round(Math.max(MIN_WIDTH, Math.min(maxW, nextW)));
         const clampedH = Math.round(Math.max(MIN_HEIGHT, Math.min(maxH, nextH)));
         this._container.set_size(clampedW, clampedH);
-        this._syncToolbarWidth(clampedW);
     }
 
     _endDrag(commit) {
@@ -864,7 +846,6 @@ export class NoteWidget {
         if (!commit && origin) {
             this._container.set_position(origin.x, origin.y);
             this._container.set_size(origin.width, origin.height);
-            this._syncToolbarWidth(origin.width);
         } else if (commit) {
             const finalGeom = clampGeometry(
                 this._container.x,
@@ -874,7 +855,6 @@ export class NoteWidget {
             );
             this._container.set_position(finalGeom.x, finalGeom.y);
             this._container.set_size(finalGeom.width, finalGeom.height);
-            this._syncToolbarWidth(finalGeom.width);
             this._persistGeometry(finalGeom);
         }
 
@@ -899,8 +879,8 @@ export class NoteWidget {
             this._bannerActionBtn.disconnect(this._bannerActionSignalId);
         if (this._dragPressId)
             this._dragArea.disconnect(this._dragPressId);
-        if (this._toolbarRowPressId)
-            this._toolbarRow.disconnect(this._toolbarRowPressId);
+        if (this._toolbarPressId)
+            this._toolbar.disconnect(this._toolbarPressId);
         if (this._rightResizeId)
             this._rightEdgeHandle.disconnect(this._rightResizeId);
         if (this._bottomResizeId)

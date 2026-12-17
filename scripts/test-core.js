@@ -171,12 +171,13 @@ test('styleManager resolves dark/light/custom themes from compiled GSettings sch
     const darkTheme = resolveTheme(settings);
     assertEqual(darkTheme.mode, 'dark', 'default dark theme');
     assertEqual(darkTheme.fontSize, 14, 'default font size');
-    assertEqual(darkTheme.toolbarWidth, 300, 'default fixed toolbar width');
+    assertEqual(darkTheme.toolbarHeight, 32, 'default fixed toolbar height');
     assert(buildContainerStyle(darkTheme, false).includes('rgba(24, 24, 28, 0.720)'), 'dark container style');
-    assert(buildToolbarStyle(darkTheme).includes('border-radius:'), 'toolbar style built');
+    assert(buildToolbarStyle(darkTheme).includes('height: 32px;'), 'toolbar style locks height');
+    assert(buildToolbarStyle(darkTheme).includes('border-radius: 11px 11px 0 0;'), 'toolbar style flush header radius');
 
-    settings.set_int('toolbar-width', 260);
-    assertEqual(resolveTheme(settings).toolbarWidth, 260, 'custom toolbar width');
+    settings.set_int('toolbar-height', 44);
+    assertEqual(resolveTheme(settings).toolbarHeight, 44, 'custom toolbar height');
 
     settings.set_string('theme-mode', 'light');
     settings.set_double('background-opacity', 0.85);

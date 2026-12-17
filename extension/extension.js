@@ -12,7 +12,7 @@ const APPEARANCE_KEYS = [
     'background-opacity',
     'font-size',
     'border-radius',
-    'toolbar-width',
+    'toolbar-height',
     'custom-bg-color',
     'custom-text-color',
     'background-style',
